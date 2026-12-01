@@ -148,6 +148,18 @@ function checkTemplate(workspaceRoot) {
 		requirePath(candidate, label);
 	}
 
+	const lock = JSON.parse(fs.readFileSync(path.join(workspaceRoot, "upstreams.lock.json"), "utf8"));
+	const templates = parseRegistry(registryPath).blocks;
+	for (const [name, version] of [
+		["user-dist", lock.frontend.version],
+		["admin-dist", lock.adminFrontend.version],
+	]) {
+		for (const expectedPath of [name, "sakura-" + name]) {
+			if (templates.find((entry) => entry.path === expectedPath)?.version !== version) {
+				fail(`Template ${expectedPath} must match upstream version ${version}`);
+			}
+		}
+	}
 	const registry = fs.readFileSync(registryPath, "utf8");
 	if (!/path:\s*"sakura-user-dist"/.test(registry) || !/name:\s*"Sakura"/.test(registry)) {
 		fail("Sakura user template is not registered.");

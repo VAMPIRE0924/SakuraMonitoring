@@ -2,7 +2,7 @@
   name: "OfficialAdmin"
   repository: "https://github.com/nezhahq/admin-frontend"
   author: "nezhahq"
-  version: "v2.6.1"
+  version: "v2.7.2"
   is_admin: true
   is_official: true
 - path: "user-dist"
@@ -15,10 +15,10 @@
   name: "Sakura"
   repository: "local"
   author: "VAMPIRE"
-  version: "2026.11.01"
+  version: "v2.7.0"
 - path: "sakura-admin-dist"
   name: "Sakura"
   repository: "local"
   author: "VAMPIRE"
-  version: "2026.11.23"
+  version: "v2.7.2"
   is_admin: true

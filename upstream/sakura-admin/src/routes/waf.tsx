@@ -62,86 +62,87 @@ export default function WAFPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [error])
 
-    let columns: ColumnDef<typeof selectableTableFeatures, ModelWAFApiMock>[] = [
-        {
-            id: "select",
-            header: ({ table }) => (
-                <Checkbox
-                    checked={
-                        table.getIsAllPageRowsSelected() ||
-                        (table.getIsSomePageRowsSelected() && "indeterminate")
-                    }
-                    onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-                    aria-label="Select all"
-                />
-            ),
-            cell: ({ row }) => (
-                <Checkbox
-                    checked={row.getIsSelected()}
-                    onCheckedChange={(value) => row.toggleSelected(!!value)}
-                    aria-label="Select row"
-                />
-            ),
-            enableHiding: false,
-        },
-        {
-            header: "IP",
-            accessorKey: "ip",
-            accessorFn: (row) => row.ip,
-        },
-        {
-            header: t("Count"),
-            accessorKey: "count",
-            accessorFn: (row) => row.count,
-        },
-        {
-            header: t("LastBlockReason"),
-            accessorKey: "lastBlockReason",
-            accessorFn: (row) => row.block_reason,
-            cell: ({ row }) => <span>{wafBlockReasons[row.original.block_reason] || ""}</span>,
-        },
-        {
-            header: t("BlockIdentifier"),
-            accessorKey: "BlockIdentifier",
-            accessorFn: (row) => {
-                return wafBlockIdentifiers[row.block_identifier] || row.block_identifier
+    // 列定义必须保持同一个引用：每次渲染都重建的话，表格会把每一行的单元格
+    // 卸载重建，行内已经打开的确认框跟着被关掉。这两页的数据刷新最频繁。
+    const columns = useMemo(() => {
+        const allColumns: ColumnDef<typeof selectableTableFeatures, ModelWAFApiMock>[] = [
+            {
+                id: "select",
+                header: ({ table }) => (
+                    <Checkbox
+                        checked={
+                            table.getIsAllPageRowsSelected() ||
+                            (table.getIsSomePageRowsSelected() && "indeterminate")
+                        }
+                        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+                        aria-label="Select all"
+                    />
+                ),
+                cell: ({ row }) => (
+                    <Checkbox
+                        checked={row.getIsSelected()}
+                        onCheckedChange={(value) => row.toggleSelected(!!value)}
+                        aria-label="Select row"
+                    />
+                ),
+                enableHiding: false,
             },
-        },
-        {
-            header: t("LastBlockTime"),
-            accessorKey: "lastBlockTime",
-            accessorFn: (row) => row.block_timestamp,
-            cell: ({ row }) => {
-                const s = row.original
-                const date = new Date((s.block_timestamp || 0) * 1000)
-                return <span>{date.toISOString()}</span>
+            {
+                header: "IP",
+                accessorKey: "ip",
+                accessorFn: (row) => row.ip,
             },
-        },
-        {
-            id: "actions",
-            header: "Actions",
-            cell: ({ row }) => {
-                const s = row.original
-                return (
-                    <ActionButtonGroup
-                        className="flex gap-2"
-                        delete={{
-                            fn: deleteWAF,
-                            id: s.ip || "",
-                            mutate: mutate,
-                        }}
-                    >
-                        <></>
-                    </ActionButtonGroup>
-                )
+            {
+                header: t("Count"),
+                accessorKey: "count",
+                accessorFn: (row) => row.count,
             },
-        },
-    ]
-
-    if (!isAdmin) {
+            {
+                header: t("LastBlockReason"),
+                accessorKey: "lastBlockReason",
+                accessorFn: (row) => row.block_reason,
+                cell: ({ row }) => <span>{wafBlockReasons[row.original.block_reason] || ""}</span>,
+            },
+            {
+                header: t("BlockIdentifier"),
+                accessorKey: "BlockIdentifier",
+                accessorFn: (row) => {
+                    return wafBlockIdentifiers[row.block_identifier] || row.block_identifier
+                },
+            },
+            {
+                header: t("LastBlockTime"),
+                accessorKey: "lastBlockTime",
+                accessorFn: (row) => row.block_timestamp,
+                cell: ({ row }) => {
+                    const s = row.original
+                    const date = new Date((s.block_timestamp || 0) * 1000)
+                    return <span>{date.toISOString()}</span>
+                },
+            },
+            {
+                id: "actions",
+                header: "Actions",
+                cell: ({ row }) => {
+                    const s = row.original
+                    return (
+                        <ActionButtonGroup
+                            className="flex gap-2"
+                            delete={{
+                                fn: deleteWAF,
+                                id: s.ip || "",
+                                mutate: mutate,
+                            }}
+                        >
+                            <></>
+                        </ActionButtonGroup>
+                    )
+                },
+            },
+        ]
         // 非管理员隐藏操作列
-        columns = columns.filter((c) => c.id !== "actions")
-    }
+        return isAdmin ? allColumns : allColumns.filter((c) => c.id !== "actions")
+    }, [mutate, t, isAdmin])
 
     const dataCache = useMemo(() => {
         return data?.value ?? []
@@ -151,6 +152,9 @@ export default function WAFPage() {
         features: selectableTableFeatures,
         data: dataCache,
         columns,
+        // 行标识必须取业务主键：默认按数组下标，删除或翻页后勾选状态会落到
+        // 顶上来的另一条记录上，再次批量操作就会误删、误封。
+        getRowId: (row) => `${row.ip}|${row.block_identifier}`,
     })
 
     const selectedRows = table.getSelectedRowModel().rows
@@ -267,6 +271,7 @@ export default function WAFPage() {
                             fn: deleteWAF,
                             id: selectedRows.map((r) => r.original.ip || ""),
                             mutate: mutate,
+                            clearSelection: () => table.resetRowSelection(),
                         }}
                     >
                         <></>

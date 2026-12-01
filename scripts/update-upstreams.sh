@@ -17,7 +17,7 @@ for arg in "$@"; do
 done
 
 [[ -f "$lock_path" ]] || { echo "Missing upstream lock file: $lock_path" >&2; exit 1; }
-for name in backend frontend; do
+for name in backend frontend adminFrontend; do
   read -r repository branch locked_commit version < <(
     node - "$lock_path" "$name" <<'NODE'
 const lock = require(process.argv[2]);
